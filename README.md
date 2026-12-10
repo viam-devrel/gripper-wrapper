@@ -31,9 +31,13 @@ The uFactory driver reports `{"pos": 0–840}` (840 = fully open). Its `{"set": 
 | `{"set": v}` with v in 0..1 | `{}` | Returns immediately. The gripper moves to `full_open·(1 − v)` in the background; while a move runs, newer commands replace older ones and only the newest is sent. A failed move is retried on the next `set`. |
 | anything else | the raw gripper's response | Forwarded unchanged, e.g. `set_gripper_speed`, `grab_with_torque`. |
 
+`get` and `set` are deprecated in favour of the Gripper API's `GetPercentOpen` and `SetPercentOpen` (below). They still work as described, and log a warning the first time each is used. Note that the API's scale is the reverse of theirs: 0 = closed, 1 = open.
+
 ### Gripper API
 
-`Open`, `Grab`, `Stop`, `IsMoving`, `IsHoldingSomething`, `GetCurrentInputs`, `GoToInputs`, `GetKinematics` and `GetGeometries` are forwarded to the wrapped gripper. `Open`, `Grab`, `Stop` and `GoToInputs` first drop any queued DoCommand `set`.
+`Open`, `Grab`, `Stop`, `IsMoving`, `IsHoldingSomething`, `GetCurrentInputs`, `GoToInputs`, `GetKinematics`, `GetGeometries`, `SetPercentOpen`, `GetPercentOpen` and `GetProperties` are forwarded to the wrapped gripper. `Open`, `Grab`, `Stop`, `GoToInputs` and `SetPercentOpen` first drop any queued DoCommand `set`.
+
+`SetPercentOpen`, `GetPercentOpen` and `GetProperties` need a wrapped gripper that implements them; `viam:ufactory:gripper` gains them in [viam-modules/viam-ufactory-xarm#150](https://github.com/viam-modules/viam-ufactory-xarm/pull/150), not yet released. Until then they return the wrapped gripper's error.
 
 ### With viam-labs:vla:controller
 
