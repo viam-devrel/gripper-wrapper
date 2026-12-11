@@ -1,5 +1,9 @@
 # gripper-wrapper
 
+> **Deprecated.** The Gripper API now has a normalized position of its own: [`SetPercentOpen`, `GetPercentOpen` and `GetProperties`](https://docs.viam.com/reference/apis/components/gripper/) (0 = closed, 1 = open). Call them on the gripper itself instead of wrapping it. `viam:ufactory:gripper` gains them in [viam-modules/viam-ufactory-xarm#150](https://github.com/viam-modules/viam-ufactory-xarm/pull/150).
+>
+> This module keeps working: it passes the three API methods through to the wrapped gripper, and its `get` and `set` DoCommands log a deprecation warning the first time each is used. Data recorded through `get` is on the reverse scale (0 = open); convert it with `1 - position`.
+
 A Gripper proxy for a uFactory gripper (`viam:ufactory:gripper`) that puts its position on the 0–1 scale, with 0 = open, that [`viam-labs:vla:controller`](https://app.viam.com/module/viam-labs/vla) uses for a `do_command` gripper. Its DoCommand `set` also returns at once, which a 10 Hz control loop needs.
 
 The uFactory driver reports `{"pos": 0–840}` (840 = fully open). Its `{"set": n}` waits until the jaws reach the goal, stop moving for 1 s, or 10 s pass. Use this module to record demonstrations and run VLA policies, so that the training data and the controller see the same gripper values.

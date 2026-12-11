@@ -3,7 +3,7 @@
   "module_id": "devrel:gripper-wrapper",
   "visibility": "public",
   "url": "https://github.com/viam-devrel/gripper-wrapper",
-  "description": "Gripper proxy for a uFactory gripper: DoCommand get/set on a 0-1 scale (0 = open) with a non-blocking set, for VLA controllers.",
+  "description": "Deprecated: use the Gripper API's SetPercentOpen and GetPercentOpen. Gripper proxy for a uFactory gripper: DoCommand get/set on a 0-1 scale (0 = open) with a non-blocking set, for VLA controllers.",
   "models": [
     {
       "api": "rdk:component:gripper",
