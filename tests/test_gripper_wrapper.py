@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import sys
 from pathlib import Path
 
@@ -55,6 +56,17 @@ class FakeRaw:
 
     async def get_geometries(self, **kw):
         return self._record("get_geometries", **kw)
+
+    async def set_percent_open(self, percent_open, **kw):
+        return self._record("set_percent_open", percent_open, **kw)
+
+    async def get_percent_open(self, **kw):
+        self._record("get_percent_open", **kw)
+        return 0.25
+
+    async def get_properties(self, **kw):
+        self._record("get_properties", **kw)
+        return Gripper.Properties(percent_open_supported=True)
 
     async def do_command(self, cmd, **kw):
         if cmd.get("get"):
@@ -254,3 +266,54 @@ def test_stop_drops_queued_set():
         assert raw.sets == [840.0], raw.sets
 
     asyncio.run(run())
+
+
+def test_percent_open_methods_forward_unchanged():
+    async def run():
+        raw = FakeRaw()
+        w = make(raw)
+        ex = {"k": 1}
+        md = MultiDict()
+        assert await w.set_percent_open(0.3, extra=ex, timeout=3.0, metadata=md) == "set_percent_open-result"
+        assert await w.get_percent_open(extra=ex, timeout=3.0, metadata=md) == 0.25
+        assert (await w.get_properties(extra=ex, timeout=3.0, metadata=md)).percent_open_supported is True
+        kw = {"extra": ex, "timeout": 3.0}
+        assert raw.calls == [
+            ("set_percent_open", (0.3,), kw),  # same API scale on both sides: no inversion
+            ("get_percent_open", (), kw),
+            ("get_properties", (), kw),
+        ], raw.calls
+
+    asyncio.run(run())
+
+
+def test_percent_open_errors_propagate():
+    class OldRaw(FakeRaw):
+        async def set_percent_open(self, percent_open, **kw):
+            raise NotImplementedError("SetPercentOpen")
+
+    async def run():
+        w = make(OldRaw())
+        try:
+            await w.set_percent_open(0.5)
+        except NotImplementedError:
+            return
+        raise AssertionError("error from the wrapped gripper was swallowed")
+
+    asyncio.run(run())
+
+
+def test_position_commands_warn_once_and_still_work(caplog):
+    async def run():
+        raw = FakeRaw(pos=0, set_delay=0)
+        w = make(raw)
+        for v in (0.0, 1.0):
+            assert await w.do_command({"set": v}) == {}
+            await asyncio.sleep(0.05)
+            assert await w.do_command({"get": True}) == {"position": v}
+
+    with caplog.at_level(logging.WARNING, logger="gripper_wrapper"):
+        asyncio.run(run())
+    warnings = [r.getMessage() for r in caplog.records if "deprecated" in r.getMessage()]
+    assert len(warnings) == 2, warnings
+    assert any("SetPercentOpen" in m for m in warnings) and any("GetPercentOpen" in m for m in warnings)

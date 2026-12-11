@@ -59,6 +59,7 @@ class GripperWrapper(Gripper, EasyResource):
     def new(cls, config: ComponentConfig, dependencies: Mapping[ResourceName, ResourceBase]):
         # EasyResource.new only sets the name; it does not call reconfigure.
         self = super().new(config, dependencies)
+        self._deprecation_warned: set = set()
         self.reconfigure(config, dependencies)
         return self
 
@@ -151,13 +152,42 @@ class GripperWrapper(Gripper, EasyResource):
     async def get_geometries(self, *, extra: Optional[Dict[str, Any]] = None, timeout: Optional[float] = None, **kwargs):
         return await self.raw.get_geometries(extra=extra, timeout=timeout)
 
+    async def set_percent_open(
+        self, percent_open: float, *, extra: Optional[Dict[str, Any]] = None, timeout: Optional[float] = None, **kwargs
+    ):
+        self._cancel_queued()
+        return await self.raw.set_percent_open(percent_open, extra=extra, timeout=timeout)
+
+    async def get_percent_open(
+        self, *, extra: Optional[Dict[str, Any]] = None, timeout: Optional[float] = None, **kwargs
+    ) -> float:
+        return await self.raw.get_percent_open(extra=extra, timeout=timeout)
+
+    async def get_properties(
+        self, *, extra: Optional[Dict[str, Any]] = None, timeout: Optional[float] = None, **kwargs
+    ) -> Gripper.Properties:
+        return await self.raw.get_properties(extra=extra, timeout=timeout)
+
+    def _warn_deprecated(self, key: str, replacement: str) -> None:
+        # Once per instance, on first use: the controller sends "set" every tick.
+        if key not in self._deprecation_warned:
+            self._deprecation_warned.add(key)
+            LOGGER.warning(
+                "DoCommand %r is deprecated; use %s, whose scale is 0 = closed, 1 = open (the reverse of %r)",
+                key,
+                replacement,
+                key,
+            )
+
     async def do_command(
         self, command: Mapping[str, ValueTypes], *, timeout: Optional[float] = None, **kwargs
     ) -> Mapping[str, ValueTypes]:
         if command.get("get"):
+            self._warn_deprecated("get", "GetPercentOpen")
             resp = await self.raw.do_command({"get": True})
             return {"position": to_unit(float(resp["pos"]), self.full_open)}
         if "set" in command:
+            self._warn_deprecated("set", "SetPercentOpen")
             steps = to_raw(float(command["set"]), self.full_open)
             if self.last_sent is None or abs(steps - self.last_sent) >= self.deadband_steps:
                 self.last_sent = steps
